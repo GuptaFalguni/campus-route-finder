@@ -11,25 +11,34 @@ Letters are named places you can walk on (cost 1).
 # Top row: Hostel, four crowded cells, then CS Lab. That alley is few steps but costly.
 # The wall under the lab forces the cheap route to walk the long way around.
 _ROWS = [
-    "####################",
-    "#H~~~~D............#",
-    "#.....#............#",
-    "#.....#............#",
-    "#.....#......LL....#",
-    "#.....#......CC..AA#",
-    "#.............GG...#",
-    "#M.................#",
-    "####################",
+    "############################",
+    "#H~~~~D......UUUU..........#",
+    "#.....#......UUUU.......PP.#",
+    "#.....#..................P.#",
+    "#EEE..#..LLLL....KKKK......#",
+    "#EEE..#..LLLL....KKKK......#",
+    "#EEE.....CCCC.AAAA.........#",
+    "#........CCCC.AAAA....NN...#",
+    "#.............GGGGGG.......#",
+    "#.............GGGGGG....WW.#",
+    "#M.........................#",
+    "############################",
 ]
 
 PLACE_ORDER = [
-    "Hostel",
     "Main Gate",
-    "Canteen",
-    "Library",
+    "Hostel",
     "CS Lab",
-    "Admin",
-    "Ground",
+    "Library",
+    "Canteen",
+    "Admin Block",
+    "Auditorium",
+    "Mechanical",
+    "ECE Block",
+    "Workshop",
+    "Parking",
+    "Medical Centre",
+    "Sports Ground",
 ]
 
 PLACES = {
@@ -37,9 +46,15 @@ PLACES = {
     "C": "Canteen",
     "L": "Library",
     "D": "CS Lab",
-    "A": "Admin",
-    "G": "Ground",
+    "A": "Admin Block",
+    "G": "Sports Ground",
     "M": "Main Gate",
+    "U": "Auditorium",
+    "E": "Mechanical",
+    "K": "ECE Block",
+    "W": "Workshop",
+    "P": "Parking",
+    "N": "Medical Centre",
 }
 
 
@@ -124,6 +139,52 @@ class CampusView:
     def label(self, point):
         if point in self.blocked:
             return "closed road"
+        return self._base.label(point)
+
+    def neighbors(self, point):
+        r, c = point
+        found = []
+        for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            nxt = (r + dr, c + dc)
+            if not self.is_wall(nxt):
+                found.append(nxt)
+        return found
+
+
+class WalkMap:
+    """Roads plus only the start and destination buildings.
+
+    Every other named block is a building you cannot cut through.
+    The door cell of the start and of the destination stays open.
+    """
+
+    def __init__(self, base, start, goal):
+        self._base = base
+        self.start = start
+        self.goal = goal
+        self.height = base.height
+        self.width = base.width
+        self.landmarks = base.landmarks
+        self.rows = base.rows
+
+    def cell(self, point):
+        return self._base.cell(point)
+
+    def in_bounds(self, point):
+        return self._base.in_bounds(point)
+
+    def is_wall(self, point):
+        if self._base.is_wall(point):
+            return True
+        kind = self._base.cell(point)
+        if kind.isalpha() and point not in (self.start, self.goal):
+            return True
+        return False
+
+    def cost(self, point):
+        return self._base.cost(point)
+
+    def label(self, point):
         return self._base.label(point)
 
     def neighbors(self, point):

@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from data.campus import PLACE_ORDER, CampusView, default_campus
+from data.campus import PLACE_ORDER, CampusView, WalkMap, default_campus
 from engine.pathfinder import RouteSearch, cell_key, route_metrics
 
 BASE = default_campus()
@@ -24,11 +24,17 @@ BASE = default_campus()
 SHORT = {
     "Hostel": "Hostel",
     "Main Gate": "Gate",
-    "Canteen": "Cafe",
+    "Canteen": "Canteen",
     "Library": "Library",
-    "CS Lab": "Lab",
-    "Admin": "Admin",
-    "Ground": "Ground",
+    "CS Lab": "CS Lab",
+    "Admin Block": "Admin",
+    "Sports Ground": "Ground",
+    "Auditorium": "Audi",
+    "Mechanical": "Mech",
+    "ECE Block": "ECE",
+    "Workshop": "Workshop",
+    "Parking": "Parking",
+    "Medical Centre": "Medical",
 }
 
 BLURB = {
@@ -41,6 +47,11 @@ BLURB = {
 def active_campus():
     blocked = {tuple(map(int, key.split(","))) for key in st.session_state.blocked}
     return CampusView(BASE, blocked)
+
+
+def walk_map(start_name, goal_name):
+    campus = active_campus()
+    return WalkMap(campus, campus.landmarks[start_name], campus.landmarks[goal_name])
 
 
 def parse_roads(raw):
@@ -95,74 +106,149 @@ def href_for(key):
     return f"?roads={encoded}" if encoded else "?"
 
 
+PLACE_FILL = {
+    "H": "#c4785a",
+    "D": "#3d6ea8",
+    "M": "#3f7d55",
+    "L": "#8a6a3b",
+    "C": "#b86b3a",
+    "A": "#5c538a",
+    "G": "#6a8f4e",
+    "U": "#8d4d6e",
+    "E": "#4e6d7a",
+    "K": "#3f6f8a",
+    "W": "#7a6248",
+    "P": "#6e6a62",
+    "N": "#a34b4b",
+}
+CELL = 72
+
+
+def _center(point, shift=(0, 0)):
+    r, c = point
+    return c * CELL + CELL / 2 + shift[0], r * CELL + CELL / 2 + shift[1]
+
+
+def _line(path, shift=(0, 0)):
+    return " ".join(f"{x:.1f},{y:.1f}" for x, y in (_center(point, shift) for point in path))
+
+
 def map_html(campus, start_name, goal_name, snap, compare):
+    """Grass, building blocks, and a path line. The search is still the same grid."""
     start = campus.landmarks[start_name]
     goal = campus.landmarks[goal_name]
-    visited, frontier, current = set(), set(), ""
-    bfs_path, dij_path, solo = set(), set(), set()
+    visited, frontier, current = set(), set(), None
+    solo, bfs_path, dij_path = [], [], []
     if compare:
         if compare.get("bfs") and compare["bfs"]["found"]:
-            bfs_path = {cell_key(point) for point in compare["bfs"]["path"]}
+            bfs_path = compare["bfs"]["path"]
         if compare.get("dijkstra") and compare["dijkstra"]["found"]:
-            dij_path = {cell_key(point) for point in compare["dijkstra"]["path"]}
+            dij_path = compare["dijkstra"]["path"]
     elif snap:
         visited = set(snap["visited"])
         frontier = {cell_key(point) for point in snap["frontier"]}
         if snap["found"]:
-            solo = {cell_key(point) for point in snap["path"]}
-        if snap["current"]:
-            current = cell_key(snap["current"])
+            solo = snap["path"]
+        current = snap["current"]
 
-    cells = []
+    shapes = []
+    clicks = []
+    pins = []
     for r in range(campus.height):
         for c in range(campus.width):
             point = (r, c)
             key = cell_key(point)
             kind = BASE.cell(point)
+            x, y = c * CELL, r * CELL
             closed = key in st.session_state.blocked
-            classes = ["cell"]
-            text = ""
-            clickable = kind in {".", "~"} and point not in (start, goal)
-            if kind == "#" or closed:
-                classes.append("wall" if kind == "#" else "closed")
-            elif kind == "~":
-                classes.append("alley")
-            else:
-                classes.append("road")
-                if kind.isalpha():
-                    label = BASE.label(point)
-                    if BASE.landmarks.get(label) == point:
-                        text = SHORT.get(label, "")
-            if key in visited and not compare:
-                classes.append("seen")
-            if key in frontier and not compare:
-                classes.append("wait")
-            on_bfs = key in bfs_path
-            on_dij = key in dij_path
-            if key in solo:
-                classes.append("solo")
-            elif on_bfs and on_dij:
-                classes.append("both")
-            elif on_bfs:
-                classes.append("bfs")
-            elif on_dij:
-                classes.append("dij")
-            if point == start:
-                classes.append("start")
-            if point == goal:
-                classes.append("goal")
-            if key == current:
-                classes.append("current")
-            class_name = " ".join(classes)
-            if clickable:
-                cells.append(f'<a class="{class_name}" href="{href_for(key)}" target="_self">{text}</a>')
-            else:
-                cells.append(f'<div class="{class_name}">{text}</div>')
-    width = campus.width
+            if kind == "#":
+                shapes.append(
+                    f'<rect x="{x}" y="{y}" width="{CELL}" height="{CELL}" fill="#5f6d64"/>'
+                )
+                continue
+            pad = 14 if kind == "~" else 10
+            fill = "#e0b15c" if kind == "~" else "#f4efe4"
+            if kind.isalpha():
+                fill = PLACE_FILL.get(kind, "#f4efe4")
+                pad = 6
+            shapes.append(
+                f'<rect x="{x + pad}" y="{y + pad}" width="{CELL - 2 * pad}" height="{CELL - 2 * pad}" '
+                f'rx="8" fill="{fill}"/>'
+            )
+            if key in visited and not compare and key not in {cell_key(p) for p in solo}:
+                cx, cy = _center(point)
+                color = "#e2c15a" if key in frontier else "#9eb8d4"
+                shapes.append(f'<circle cx="{cx}" cy="{cy}" r="4" fill="{color}"/>')
+            if closed:
+                shapes.append(
+                    f'<rect x="{x + 8}" y="{y + 8}" width="{CELL - 16}" height="{CELL - 16}" rx="4" '
+                    f'fill="url(#closed)"/>'
+                )
+            if current == point:
+                cx, cy = _center(point)
+                shapes.append(
+                    f'<circle cx="{cx}" cy="{cy}" r="7" fill="none" stroke="#d4652f" stroke-width="3"/>'
+                )
+            if kind in {".", "~"} and point not in (start, goal):
+                clicks.append(
+                    f'<a href="{href_for(key)}" target="_self">'
+                    f'<rect x="{x}" y="{y}" width="{CELL}" height="{CELL}" fill="transparent"/></a>'
+                )
+            label = BASE.label(point) if kind.isalpha() else ""
+            if label and BASE.landmarks.get(label) == point:
+                cx, cy = _center(point)
+                name = SHORT.get(label, label)
+                badge_w = max(52, len(name) * 9 + 18)
+                pins.append(
+                    f'<rect x="{cx - badge_w / 2}" y="{cy - 14}" width="{badge_w}" height="28" rx="8" '
+                    f'fill="#241f1a"/>'
+                    f'<text x="{cx}" y="{cy + 5}" text-anchor="middle" font-size="15" font-weight="700" '
+                    f'font-family="Segoe UI, sans-serif" fill="#fff">{name}</text>'
+                )
+
+    routes = []
+    same_line = bfs_path and dij_path and bfs_path == dij_path
+    if same_line:
+        routes.append(
+            f'<polyline points="{_line(bfs_path)}" fill="none" stroke="#6d4b8a" '
+            f'stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'
+        )
+    else:
+        if dij_path:
+            routes.append(
+                f'<polyline points="{_line(dij_path, (3, 3))}" fill="none" stroke="#1d4e89" '
+                f'stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'
+            )
+        if bfs_path:
+            routes.append(
+                f'<polyline points="{_line(bfs_path, (-3, -3))}" fill="none" stroke="#1f7a4d" '
+                f'stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'
+            )
+        if solo:
+            routes.append(
+                f'<polyline points="{_line(solo)}" fill="none" stroke="#1f7a4d" '
+                f'stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'
+            )
+    if start == goal:
+        ring = ""
+    else:
+        sx, sy = _center(start)
+        gx, gy = _center(goal)
+        ring = (
+            f'<circle cx="{sx}" cy="{sy}" r="11" fill="none" stroke="#14663a" stroke-width="3"/>'
+            f'<circle cx="{gx}" cy="{gy}" r="11" fill="none" stroke="#163e6b" stroke-width="3"/>'
+        )
+
+    width = campus.width * CELL
+    height = campus.height * CELL
+    body = "".join(shapes + routes) + ring + "".join(pins) + "".join(clicks)
     return (
-        f'<div class="board"><div class="grid" style="grid-template-columns: repeat({width}, 36px);">'
-        + "".join(cells)
-        + "</div></div>"
+        f'<div class="board"><svg viewBox="0 0 {width} {height}" role="img" aria-label="Campus map">'
+        f'<defs><pattern id="closed" width="8" height="8" patternUnits="userSpaceOnUse" '
+        f'patternTransform="rotate(45)"><rect width="8" height="8" fill="#7a3030"/>'
+        f'<rect width="4" height="8" fill="#e7b2ae"/></pattern></defs>'
+        f'<rect width="{width}" height="{height}" fill="#d5e0c4"/>'
+        f"{body}</svg></div>"
     )
 
 
@@ -178,38 +264,17 @@ st.markdown(
     """
     <style>
     .stApp { background: #f4efe6; color: #241f1a; }
-    .block-container { max-width: 1100px; padding-top: 1.2rem; }
+    .block-container { max-width: 1280px; padding-top: 1.2rem; }
     h1, h2, h3, p, label { color: #241f1a; }
     .intro { font-size: 1.05rem; line-height: 1.5; margin: 0 0 0.4rem 0; }
     .board {
-        background: #cfc6b4;
+        background: #d5e0c4;
         border-radius: 20px;
-        padding: 16px;
-        display: inline-block;
-        box-shadow: 0 16px 40px rgba(60, 45, 20, 0.12);
+        padding: 12px;
+        width: 100%;
+        box-shadow: 0 16px 40px rgba(50, 60, 30, 0.12);
     }
-    .grid { display: grid; gap: 2px; }
-    .cell {
-        width: 36px; height: 36px; border-radius: 7px;
-        display: flex; align-items: center; justify-content: center;
-        font-size: 9px; font-weight: 750; color: #2a261f; text-decoration: none;
-        line-height: 1.05; text-align: center;
-    }
-    .wall { background: #5e6b62; border-radius: 4px; }
-    .road { background: #fbf7f0; }
-    .alley { background: #e4b15a; }
-    .closed {
-        background: repeating-linear-gradient(135deg, #7a3030, #7a3030 4px, #c47a74 4px, #c47a74 8px);
-    }
-    .seen { background: #d5e4f5; }
-    .wait { background: #f6e7a8; }
-    .solo { background: #1f7a4d; color: white; }
-    .bfs { background: #1f7a4d; color: white; }
-    .dij { background: #1d4e89; color: white; }
-    .both { background: #6d4b8a; color: white; }
-    .start { box-shadow: inset 0 0 0 3px #14663a; }
-    .goal { box-shadow: inset 0 0 0 3px #163e6b; }
-    .current { outline: 2px solid #d4652f; }
+    .board svg { width: 100%; height: auto; display: block; }
     .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .chip {
         background: white; border-radius: 999px; padding: 5px 10px;
@@ -270,6 +335,8 @@ if st.session_state.choice != choice:
     st.session_state.compare = None
     st.session_state.playing = False
 
+trip = WalkMap(campus, campus.landmarks[start_name], campus.landmarks[goal_name])
+
 same = start_name == goal_name
 if same:
     st.warning("Pick two different places.")
@@ -280,21 +347,21 @@ if b1.button("Next step", type="primary", disabled=same, use_container_width=Tru
     st.session_state.playing = False
     if st.session_state.search is None:
         st.session_state.search = RouteSearch(
-            campus, campus.landmarks[start_name], campus.landmarks[goal_name], algorithm
+            trip, trip.landmarks[start_name], trip.landmarks[goal_name], algorithm
         )
     st.session_state.search.step()
 if b2.button("Play", disabled=same, use_container_width=True):
     st.session_state.compare = None
     if st.session_state.search is None:
         st.session_state.search = RouteSearch(
-            campus, campus.landmarks[start_name], campus.landmarks[goal_name], algorithm
+            trip, trip.landmarks[start_name], trip.landmarks[goal_name], algorithm
         )
     st.session_state.playing = True
 if b3.button("Full route", disabled=same, use_container_width=True):
     st.session_state.playing = False
     st.session_state.compare = None
     search = RouteSearch(
-        campus, campus.landmarks[start_name], campus.landmarks[goal_name], algorithm
+        trip, trip.landmarks[start_name], trip.landmarks[goal_name], algorithm
     )
     search.run()
     st.session_state.search = search
@@ -305,7 +372,7 @@ if b4.button("Compare", disabled=same, use_container_width=True):
     goal = campus.landmarks[goal_name]
     pair = {}
     for name in ("bfs", "dijkstra"):
-        search = RouteSearch(campus, start, goal, name)
+        search = RouteSearch(trip, start, goal, name)
         pair[name] = search.run()
     st.session_state.compare = pair
 if b5.button("Reset", use_container_width=True):

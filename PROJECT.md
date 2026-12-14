@@ -48,6 +48,8 @@ The page opens with **Hostel** as the start and **CS Lab** as the destination. T
 | Close the whole alley | Close all four crowded cells in one press, on top of any roads already closed. |
 | Reset | Open every closed road and clear the search. |
 
+The map is drawn as a campus on grass: grey blocks are buildings, pale strips are roads, the tan strip is the alley, and colored blocks are places. The route is a line through those cells. The search itself is still the grid graph.
+
 Colors on a compared map:
 
 - **Purple** — the cell is on both routes.
@@ -138,9 +140,9 @@ Lookup and update are expected O(1). If two keys land in the same bucket, the se
 | `#` | Building. No vertex. |
 | `.` | Ordinary road. Entering it costs 1. |
 | `~` | Crowded alley. Entering it costs 4. |
-| `H C L D A G M` | Hostel, Canteen, Library, CS Lab, Admin, Ground, Main Gate. Walkable, cost 1. |
+| `H D L C A G M U E K W P N` | Hostel, CS Lab, Library, Canteen, Admin Block, Sports Ground, Main Gate, Auditorium, Mechanical, ECE Block, Workshop, Parking, Medical Centre. Walkable, cost 1. |
 
-The alley sits on the top row between the Hostel and the CS Lab. A wall under the lab stops a traveler from stepping straight down out of the lab, so the cheap route has to go around. Closing a `.` or `~` cell adds it to the blocked set on `CampusView`. Named places are not closable.
+A route may enter only the start building and the destination building. Every other named block is solid, so the line stays on roads and cannot cut through the auditorium, library, or any other block. The alley sits on the top row between the Hostel and the CS Lab. A wall under the lab stops a traveler from stepping straight down out of the lab, so the cheap route has to go around. Closing a `.` or `~` cell adds it to the blocked set on `CampusView`. Named places are not closable.
 
 ## 7. File layout
 
@@ -199,4 +201,4 @@ Hash-table operations are expected O(1). A single chain is O(length of that chai
 - The hash table is the memory of the search: seen cells, best cost, and the parent used to draw the path.
 - Chaining means a collision does not erase the older key. Both keys live in the linked list for that bucket.
 - If the destination is walled off, or every road is closed, the frontier becomes empty and the program reports that no route exists.
-- Main Gate to Admin looking identical is the correct result. Say that both algorithms agree when every road costs 1. Then switch to Hostel and CS Lab, where the alley makes them disagree.
+- Main Gate to Admin Block looking identical is the correct result. Say that both algorithms agree when every road costs 1. Then switch to Hostel and CS Lab, where the alley makes them disagree.
