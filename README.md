@@ -2,7 +2,8 @@
 
 Data Structures project for **CS233AI**, Semester III, RV College of Engineering.
 
-You choose two places on a college campus and watch a walking route get drawn. The full write-up — problem, syllabus map, and architecture — is in [PROJECT.md](PROJECT.md).
+You choose two places on a college campus and watch a walking route get drawn. The full write-up — problem, syllabus map, and architecture — is in [PROJECT.md](PROJECT.md).  
+The chapter-by-chapter viva book is in [VIVA.md](VIVA.md).
 
 ## Run
 
