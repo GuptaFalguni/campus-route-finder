@@ -35,11 +35,6 @@ class CircularQueue:
         self.size -= 1
         return item
 
-    def front(self):
-        if self.size == 0:
-            raise IndexError("front of empty queue")
-        return self._data[self._front]
-
     def items(self):
         """Front of the queue first."""
         out = []

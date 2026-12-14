@@ -120,7 +120,6 @@ class CampusView:
         self.height = base.height
         self.width = base.width
         self.landmarks = base.landmarks
-        self.rows = base.rows
 
     def cell(self, point):
         if point in self.blocked:
@@ -165,7 +164,6 @@ class WalkMap:
         self.height = base.height
         self.width = base.width
         self.landmarks = base.landmarks
-        self.rows = base.rows
 
     def cell(self, point):
         return self._base.cell(point)

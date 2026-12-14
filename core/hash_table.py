@@ -81,18 +81,6 @@ class HashTable:
                 yield node.key, node.value
                 node = node.next
 
-    def chain_lengths(self):
-        lengths = []
-        for head in self.buckets:
-            count = 0
-            node = head
-            while node is not None:
-                count += 1
-                node = node.next
-            if count:
-                lengths.append(count)
-        return lengths
-
     def _resize(self, new_capacity):
         old_items = list(self.items())
         self.capacity = new_capacity

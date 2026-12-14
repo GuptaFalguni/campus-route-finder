@@ -6,7 +6,7 @@ from core.hash_table import HashTable
 from core.heap import MinHeap
 from core.queue import CircularQueue
 from core.stack import Stack
-from data.campus import Campus, CampusView, default_campus
+from data.campus import Campus, CampusView, WalkMap, default_campus
 from engine.pathfinder import RouteSearch
 
 
@@ -101,6 +101,15 @@ class RouteTests(unittest.TestCase):
         self.assertTrue(snap["found"])
         self.assertEqual(snap["path"][0], campus.landmarks["Hostel"])
         self.assertEqual(snap["path"][-1], campus.landmarks["CS Lab"])
+
+    def test_route_does_not_cut_through_other_buildings(self):
+        campus = default_campus()
+        start = campus.landmarks["Medical Centre"]
+        goal = campus.landmarks["CS Lab"]
+        snap = RouteSearch(WalkMap(campus, start, goal), start, goal, "bfs").run()
+        self.assertTrue(snap["found"])
+        entered = {campus.cell(point) for point in snap["path"] if campus.cell(point).isalpha()}
+        self.assertEqual(entered, {"N", "D"})
 
     def test_closed_road_is_a_wall(self):
         campus = default_campus()

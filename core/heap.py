@@ -12,11 +12,6 @@ class MinHeap:
     def __len__(self):
         return len(self._data)
 
-    def peek(self):
-        if not self._data:
-            raise IndexError("peek from empty heap")
-        return self._data[0]
-
     def push(self, item):
         self._data.append(item)
         self._sift_up(len(self._data) - 1)

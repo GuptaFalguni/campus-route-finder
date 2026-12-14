@@ -49,11 +49,6 @@ def active_campus():
     return CampusView(BASE, blocked)
 
 
-def walk_map(start_name, goal_name):
-    campus = active_campus()
-    return WalkMap(campus, campus.landmarks[start_name], campus.landmarks[goal_name])
-
-
 def parse_roads(raw):
     keys = set()
     if not raw:
