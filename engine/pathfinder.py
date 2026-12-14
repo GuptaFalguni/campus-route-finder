@@ -17,6 +17,16 @@ def cell_key(point):
     return f"{point[0]},{point[1]}"
 
 
+def route_metrics(campus, path):
+    """Steps and travel cost of a finished path. The start cell is free."""
+    if len(path) < 2:
+        return {"steps": 0, "cost": 0}
+    return {
+        "steps": len(path) - 1,
+        "cost": sum(campus.cost(point) for point in path[1:]),
+    }
+
+
 class RouteSearch:
     def __init__(self, campus, start, goal, algorithm):
         if algorithm not in ALGORITHMS:

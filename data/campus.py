@@ -92,5 +92,49 @@ class Campus:
         return found
 
 
+class CampusView:
+    """The same map with chosen road cells closed.
+
+    Closed cells behave as buildings. Landmarks are never closed here;
+    the page only offers ordinary roads and the alley.
+    """
+
+    def __init__(self, base, blocked):
+        self._base = base
+        self.blocked = set(blocked)
+        self.height = base.height
+        self.width = base.width
+        self.landmarks = base.landmarks
+        self.rows = base.rows
+
+    def cell(self, point):
+        if point in self.blocked:
+            return "#"
+        return self._base.cell(point)
+
+    def in_bounds(self, point):
+        return self._base.in_bounds(point)
+
+    def is_wall(self, point):
+        return (not self.in_bounds(point)) or self.cell(point) == "#"
+
+    def cost(self, point):
+        return self._base.cost(point)
+
+    def label(self, point):
+        if point in self.blocked:
+            return "closed road"
+        return self._base.label(point)
+
+    def neighbors(self, point):
+        r, c = point
+        found = []
+        for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            nxt = (r + dr, c + dc)
+            if not self.is_wall(nxt):
+                found.append(nxt)
+        return found
+
+
 def default_campus():
     return Campus()

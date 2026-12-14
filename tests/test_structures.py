@@ -6,7 +6,7 @@ from core.hash_table import HashTable
 from core.heap import MinHeap
 from core.queue import CircularQueue
 from core.stack import Stack
-from data.campus import Campus, default_campus
+from data.campus import Campus, CampusView, default_campus
 from engine.pathfinder import RouteSearch
 
 
@@ -101,6 +101,13 @@ class RouteTests(unittest.TestCase):
         self.assertTrue(snap["found"])
         self.assertEqual(snap["path"][0], campus.landmarks["Hostel"])
         self.assertEqual(snap["path"][-1], campus.landmarks["CS Lab"])
+
+    def test_closed_road_is_a_wall(self):
+        campus = default_campus()
+        alley = (1, 2)
+        view = CampusView(campus, {alley})
+        self.assertTrue(view.is_wall(alley))
+        self.assertNotIn(alley, view.neighbors((1, 1)))
 
     def test_blocked_goal_has_no_route(self):
         campus = Campus(["###", "#S#", "###", "#G#", "###"])

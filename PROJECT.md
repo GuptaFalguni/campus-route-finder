@@ -39,16 +39,27 @@ The page opens with **Hostel** as the start and **CS Lab** as the destination. T
 | Control | Effect |
 | --- | --- |
 | Start / Destination | Choose two named places. Choosing the same place twice is rejected. |
-| BFS, fewest steps | Search with a circular queue. |
-| DFS, any route | Search with a stack. |
-| Dijkstra, lowest cost | Search with a min-heap. |
+| BFS / DFS / Dijkstra | Choose which single search **Next step**, **Play**, and **Full route** will run. |
 | Next step | Expand one cell. Checked cells turn blue. Cells still waiting turn gold. |
-| Show full route | Run until the destination is found or the search is exhausted, then paint the route green. |
-| Reset | Clear the search. The map goes back to the start and destination outlines. |
+| Play | Keep expanding on its own until the search finishes or is reset. |
+| Full route | Run the selected search to the end and paint that one route green. |
+| Compare | Run BFS and Dijkstra on the same pair and draw both. |
+| Click a road or the tan alley | Close that cell and keep every road already closed. The address bar stores the whole set, so the second and third clicks add roads instead of replacing the first. Click a red cell to open just that one. Places cannot be closed. |
+| Close the whole alley | Close all four crowded cells in one press, on top of any roads already closed. |
+| Reset | Open every closed road and clear the search. |
 
-A panel under the map names the structure in use and lists what it currently holds. The gold chip is the front of the queue, the top of the stack, or the cheapest cell in the heap. When a route exists, the page writes the place names on that route and says whether it used the crowded alley.
+Colors on a compared map:
 
-**Worked example.** Hostel to CS Lab with BFS finishes in 5 steps and uses the tan alley. The same pair with Dijkstra costs more in steps and stays on ordinary roads, because four alley cells would cost 16 before the lab is entered.
+- **Purple** — the cell is on both routes.
+- **Green** — only BFS walked here.
+- **Blue** — only Dijkstra walked here.
+- **Red stripes** — a road you closed.
+
+**When the picture is one purple path.** Both numbers match, for example Main Gate to Admin at 19 steps and cost 19. That trip never enters the tan alley, so every cell costs 1. Fewest steps and lowest cost are the same walk. The page says this in the sentence under the map.
+
+**When the picture splits.** Hostel to CS Lab. BFS takes the tan alley: 5 steps, and the cost is higher because each alley cell costs 4. Dijkstra walks around on ordinary roads: more steps, lower cost. Green and blue are the two different walks. Purple cells are the parts they share.
+
+A building that occupies several cells is labeled once, on the cell stored as that place. The other cells of the Library, Canteen, Ground, or Admin stay blank so the name is not repeated.
 
 ## 4. Syllabus topics used
 
@@ -72,7 +83,7 @@ ui/app.py                page: choices, buttons, map, panel
         v
 engine/pathfinder.py     RouteSearch.step() and RouteSearch.run()
         |
-        +-- data/campus.py          grid, costs, place names, neighbors
+        +-- data/campus.py          grid, costs, place names, CampusView for closed roads
         |
         +-- core/queue.py           BFS
         +-- core/stack.py           DFS
@@ -80,7 +91,7 @@ engine/pathfinder.py     RouteSearch.step() and RouteSearch.run()
         +-- core/hash_table.py      visited, settled, distance, parent
 ```
 
-`ui/app.py` does not implement search. It builds a `RouteSearch` and asks for the next step. `data/campus.py` does not know which algorithm is running. `engine/pathfinder.py` is the only file that connects the map to the structures.
+`ui/app.py` does not implement search. It builds a `RouteSearch` and asks for the next step, or it runs BFS and Dijkstra to the end for Compare. `data/campus.py` does not know which algorithm is running. `CampusView` is the same grid with a set of closed road cells. Those cells answer `is_wall` as true, so every algorithm avoids them without a second copy of the search code. `engine/pathfinder.py` is the only file that connects the map to the structures. `route_metrics` counts steps as `len(path) - 1` and cost as the sum of entering each cell after the start. BFS and Dijkstra therefore show a comparable cost even though BFS itself only counts steps while it searches.
 
 One step does this:
 
@@ -129,14 +140,14 @@ Lookup and update are expected O(1). If two keys land in the same bucket, the se
 | `~` | Crowded alley. Entering it costs 4. |
 | `H C L D A G M` | Hostel, Canteen, Library, CS Lab, Admin, Ground, Main Gate. Walkable, cost 1. |
 
-The alley sits on the top row between the Hostel and the CS Lab. A wall under the lab stops a traveler from stepping straight down out of the lab, so the cheap route has to go around.
+The alley sits on the top row between the Hostel and the CS Lab. A wall under the lab stops a traveler from stepping straight down out of the lab, so the cheap route has to go around. Closing a `.` or `~` cell adds it to the blocked set on `CampusView`. Named places are not closable.
 
 ## 7. File layout
 
 ```
 ui/app.py                 Streamlit page
 engine/pathfinder.py      BFS, DFS, Dijkstra, one step at a time
-data/campus.py            Map and place names
+data/campus.py            Map, place names, and CampusView for closed roads
 core/queue.py             Circular queue
 core/stack.py             Array stack
 core/heap.py              Binary min-heap
@@ -164,6 +175,7 @@ The tests check:
 - The hash table replaces a value, deletes a key, and chains collisions when the capacity is 1.
 - On a tiny map, the BFS path has fewer cells than the Dijkstra path, and the Dijkstra path has a lower travel cost than the BFS path.
 - DFS from the Hostel reaches the CS Lab.
+- A closed alley cell is a wall and is not a neighbor of the Hostel.
 - A goal sealed behind walls produces an empty path.
 
 ## 9. Complexity
@@ -186,4 +198,5 @@ Hash-table operations are expected O(1). A single chain is O(length of that chai
 - Dijkstra uses a min-heap because the alley cells are not cost 1. The heap, not the order of discovery, decides the next cell.
 - The hash table is the memory of the search: seen cells, best cost, and the parent used to draw the path.
 - Chaining means a collision does not erase the older key. Both keys live in the linked list for that bucket.
-- If the destination is walled off, the frontier becomes empty and the program reports that no route exists instead of inventing one.
+- If the destination is walled off, or every road is closed, the frontier becomes empty and the program reports that no route exists.
+- Main Gate to Admin looking identical is the correct result. Say that both algorithms agree when every road costs 1. Then switch to Hostel and CS Lab, where the alley makes them disagree.
